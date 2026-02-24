@@ -1,0 +1,261 @@
+openapi: "3.1.0"
+info:
+  title: To-Do CLI API
+  version: "0.2.0"
+  description: |
+    REST API for the To-Do application.
+    Backed by a Rust/Axum server with JSON file storage.
+  contact:
+    name: Developer
+
+servers:
+  - url: http://127.0.0.1:3000
+    description: Local development
+
+paths:
+  /:
+    get:
+      summary: List tasks
+      description: Returns paginated, filtered, sorted, and searchable task list.
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, completed]
+          description: Filter by completion status
+        - name: search
+          in: query
+          schema:
+            type: string
+          description: Search tasks by title (case-insensitive substring)
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [position, created_at, due_date, priority]
+          description: Sort order (default position)
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+          description: Page number
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+          description: Items per page
+      responses:
+        "200":
+          description: Paginated task list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedResponse"
+
+    post:
+      summary: Create a task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTaskPayload"
+      responses:
+        "201":
+          description: Task created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+
+  /reorder:
+    put:
+      summary: Reorder tasks
+      description: Set the display order of tasks by providing an ordered list of task IDs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                task_ids:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+              required: [task_ids]
+      responses:
+        "200":
+          description: Reorder successful
+
+  /{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: Task UUID
+
+    get:
+      summary: Get a single task
+      responses:
+        "200":
+          description: Task found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "404":
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+
+    put:
+      summary: Toggle task completion
+      responses:
+        "200":
+          description: Task toggled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "404":
+          description: Task not found
+
+    delete:
+      summary: Delete a task
+      responses:
+        "204":
+          description: Task deleted
+        "404":
+          description: Task not found
+
+  /{id}/edit:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+
+    put:
+      summary: Edit task fields
+      description: Update title, priority, or due date. Only provided fields are changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditTaskPayload"
+      responses:
+        "200":
+          description: Task updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "400":
+          description: Validation error
+        "404":
+          description: Task not found
+
+components:
+  schemas:
+    Priority:
+      type: string
+      enum: [low, medium, high]
+
+    Task:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 200
+        completed:
+          type: boolean
+        priority:
+          $ref: "#/components/schemas/Priority"
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        position:
+          type: integer
+      required: [id, title, completed, priority, created_at, updated_at, position]
+
+    CreateTaskPayload:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        priority:
+          $ref: "#/components/schemas/Priority"
+        due_date:
+          type: string
+          format: date
+          nullable: true
+      required: [title, priority]
+
+    EditTaskPayload:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        priority:
+          $ref: "#/components/schemas/Priority"
+        due_date:
+          type: string
+          format: date
+          nullable: true
+
+    PaginatedResponse:
+      type: object
+      properties:
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/Task"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required: [tasks, total, page, limit]
+
+    ErrorBody:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]

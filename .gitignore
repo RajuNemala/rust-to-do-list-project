@@ -1,0 +1,22 @@
+# Rust
+backend/target/
+backend/tasks.json
+backend/tasks.json.tmp
+
+# Node
+frontend/node_modules/
+frontend/build/
+frontend/.env
+
+# IDE
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+*.log
